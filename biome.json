@@ -33,7 +33,7 @@
   },
   "overrides": [
     {
-      "includes": ["*.mjs", "scripts/**", "test/**", "!scripts/release/**"],
+      "includes": ["*.mjs", "scripts/**", "test/**"],
       "assist": { "enabled": true }
     },
     {

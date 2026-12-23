@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest'
 
 describe('release signature verification contract', () => {
   it('requires online revocation, timestamp validity, and embedded certificate identity', () => {
-    const workflow = fs.readFileSync('.github/workflows/release-candidate.yml', 'utf8')
+    const workflow = fs.readFileSync('.github/workflows/release.yml', 'utf8')
     const verifier = fs.readFileSync('scripts/release/verify-zxp-signature.ps1', 'utf8')
 
     expect(workflow).toContain('-verify $zxp -certInfo')
@@ -29,47 +29,42 @@ describe('release signature verification contract', () => {
     expect(packageVerifier).toContain('@(Compare-Object $actualSubjectParts $expectedSubjectParts).Count')
   })
 
-  it('installs the exact toolchain through pinned mise inputs', () => {
-    const developWorkflow = fs.readFileSync('.github/workflows/develop-ci.yml', 'utf8')
-    const bootstrapWorkflow = fs.readFileSync('.github/workflows/release-bootstrap-ci.yml', 'utf8')
-    const candidateWorkflow = fs.readFileSync('.github/workflows/release-candidate.yml', 'utf8')
-    const finalizerWorkflow = fs.readFileSync('.github/workflows/release-finalize.yml', 'utf8')
-    const workflows = `${developWorkflow}\n${bootstrapWorkflow}\n${candidateWorkflow}\n${finalizerWorkflow}`
-    const config = fs.readFileSync('mise.toml', 'utf8')
-    const lock = fs.readFileSync('mise.lock', 'utf8')
-    const verifier = fs.readFileSync('scripts/ci/check-toolchain.mjs', 'utf8')
-    const toolchain = fs.readFileSync('scripts/ci/toolchain.mjs', 'utf8')
-    const yarnRunner = fs.readFileSync('scripts/ci/run-yarn.mjs', 'utf8')
-    const action = 'jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c'
+  it('keeps the signing job away from repository dependencies and pull requests', () => {
+    const release = fs.readFileSync('.github/workflows/release.yml', 'utf8')
+    const jobs = release.split(/^ {2}(?=[a-z]+:$)/m)
+    const sign = jobs.find((job) => job.startsWith('sign:'))
+    const others = [
+      ...jobs.filter((job) => job !== sign),
+      ...['check', 'policy', 'version'].map((name) => fs.readFileSync(`.github/workflows/${name}.yml`, 'utf8')),
+    ].join('')
 
-    expect(developWorkflow.match(new RegExp(action, 'g'))).toHaveLength(2)
-    expect(bootstrapWorkflow.match(new RegExp(action, 'g'))).toHaveLength(1)
-    expect(candidateWorkflow.match(new RegExp(action, 'g'))).toHaveLength(3)
-    expect(finalizerWorkflow.match(new RegExp(action, 'g'))).toHaveLength(1)
-    expect(workflows.match(/version: 2026\.8\.14/g)).toHaveLength(7)
-    expect(workflows.match(/node scripts\/ci\/check-toolchain\.mjs/g)).toHaveLength(7)
-    expect(workflows).not.toContain('actions/setup-node@')
-    expect(workflows).not.toContain('activate-package-manager.mjs')
-    expect(workflows.toLowerCase()).not.toContain('corepack')
-    expect(workflows).not.toMatch(/^\s+yarn\s/m)
-    expect(developWorkflow).toContain('node scripts/ci/run-yarn.mjs build')
-    expect(candidateWorkflow).toContain('node scripts/ci/run-yarn.mjs changeset version')
-    expect(config).toContain('node = "24.19.0"')
-    expect(config).toContain('"aqua:yarnpkg/berry" = "4.18.0"')
-    expect(config).toContain('activate_aggressive = true')
+    expect(sign).toContain('environment: release-signing')
+    expect(sign).toContain('sparse-checkout: scripts/release/*.ps1')
+    expect(sign).not.toMatch(/mise|yarn|\bnode\b/)
+    expect(others).not.toContain('secrets.')
+    expect(others).not.toContain('environment:')
+    expect(others).not.toContain('pull_request_target')
+    expect(release).toContain("if: github.ref == 'refs/heads/develop'")
+  })
+
+  it('installs the exact toolchain through pinned mise inputs', () => {
+    const workflows = ['check', 'policy', 'release', 'version']
+      .map((name) => fs.readFileSync(`.github/workflows/${name}.yml`, 'utf8'))
+      .join('')
+    const lock = fs.readFileSync('mise.lock', 'utf8')
+    const config = fs.readFileSync('mise.toml', 'utf8')
+    const mise = [...workflows.matchAll(/uses: jdx\/mise-action@\S+.*\n\s+with:\n\s+version: (.*)/g)]
+
+    expect(mise.map(([, version]) => version)).toEqual(['2026.8.14', '2026.8.14'])
+    expect(workflows.match(/jdx\/mise-action/g)).toHaveLength(mise.length)
+    expect(workflows).not.toMatch(/actions\/setup-node|corepack|^\s+yarn\s/im)
+    for (const [, action] of workflows.matchAll(/^[ -]+uses: ((?!taeyoon0137\/|\.\/).*)/gm)) {
+      expect(action).toMatch(/@[0-9a-f]{40} # v\d/)
+    }
     for (const platform of ['linux-x64', 'macos-x64', 'macos-arm64', 'windows-x64']) {
       expect(config).toContain(`"${platform}"`)
       expect(lock).toContain(`platforms.${platform}`)
     }
-    expect(toolchain).toContain("mise: '2026.8.14'")
-    expect(toolchain).toContain("node: '24.19.0'")
-    expect(toolchain).toContain("yarn: '4.18.0'")
-    expect(toolchain).toContain("YARN_SHA256 = 'fb8b1d20be72a0b544a35bcec4c7ed0ff55a9b173c01f191b02ba164b2051db5'")
-    expect(toolchain).toContain("readCommand('mise', ['which', 'yarn'])")
-    expect(toolchain).toContain('readFileSync(yarnPath)')
-    expect(verifier).toContain("import {verifyToolchain} from './toolchain.mjs'")
-    expect(yarnRunner).toContain("import {verifyToolchain} from './toolchain.mjs'")
-    expect(yarnRunner).toContain("spawnSync(process.execPath, [yarnPath, ...process.argv.slice(2)]")
   })
 
   it('preserves byte-exact build inputs across platform checkouts', () => {

@@ -23,9 +23,19 @@ Before editing:
 2. Read the files and tests for the surface being changed.
 3. Confirm whether a file is source, generated output, or byte-exact vendored input.
 4. For behavior changes, add or update the smallest regression test that locks the intended contract.
-5. Work on `develop`; expose reviewed changes with a pending Changeset through a non-draft `develop`-to-`main` pull request, and keep that pull request open while its exact signed candidate is tested.
+5. Create a work branch from `develop` as described in [Branches and pull requests](#branches-and-pull-requests).
 
-Do not merge the product pull request separately. The trusted candidate workflow creates an isolated release commit from the exact pull request head, and the trusted finalizer advances `main` only after that candidate passes the maintainer gate. Do not create or push a version commit, tag, ZXP, or GitHub Release outside those workflows.
+## Branches and pull requests
+
+The repository follows the shared [branch and release workflow](https://github.com/taeyoon0137/configs/blob/develop/docs/WORKFLOW.md).
+
+- `develop` is the default branch. Every change reaches it through a squash-merged pull request.
+- Name a work branch `<type>/<topic>`, where the type is `feat`, `fix`, `refactor`, `test`, `docs` or `chore` and the topic is lowercase kebab-case.
+- `main` is the last released commit of `develop`. Only the Release workflow moves it. Never push to it or open a pull request into it.
+- Commit messages and pull request titles are lowercase Conventional Commits, such as `fix: preserve gradient stops`. The pull request title and body become the squash commit message.
+- Never add `Co-Authored-By`, `Signed-off-by` or generated-by lines.
+- Add a Changeset when the released extension changes. Its text becomes the changelog entry and the release notes, so write it for users.
+- `check` and `policy / policy` must pass. Pull requests get them from the Check and Policy workflows, and the version pull request gets them as commit statuses from the Version workflow. Keep these names when editing the workflows, because the `develop` ruleset requires them.
 
 ## Toolchain and commands
 
@@ -49,7 +59,7 @@ mise exec -- node scripts/ci/run-yarn.mjs version:check
 
 - `mise exec -- node scripts/ci/run-yarn.mjs start` serves the development panel on `127.0.0.1:3000`; install or link the development extension as the folder `bodygroovn` and reload the CEP panel manually after host-side changes.
 - `mise exec -- node scripts/ci/run-yarn.mjs build` creates the production extension payload and deterministic player artifacts.
-- `mise exec -- node scripts/ci/run-yarn.mjs lint` runs Biome from `biome.json`, which extends `@taeyoon0137/configs`; warnings fail. The formatter is off, and import sorting covers only root configuration files, `scripts/` outside `scripts/release/`, and `test/`, so upstream-derived sources keep their layout. Keep each rule exception scoped to the files that need it in `overrides`.
+- `mise exec -- node scripts/ci/run-yarn.mjs lint` runs Biome from `biome.json`, which extends `@taeyoon0137/configs`; warnings fail. The formatter is off, and import sorting covers only root configuration files, `scripts/`, and `test/`, so upstream-derived sources keep their layout. Keep each rule exception scoped to the files that need it in `overrides`.
 - `mise exec -- node scripts/ci/run-yarn.mjs verify` is the local aggregate gate. Run targeted tests first, then the aggregate gate before claiming completion.
 - Every install in automation must use `--immutable`.
 - Run Yarn through `scripts/ci/run-yarn.mjs`; it verifies the CLI SHA-256 before execution and avoids platform-specific command resolution.
@@ -64,13 +74,13 @@ TypeScript 7 is limited to configuration, ambient declarations, and tests. Do no
 - `bundle/CSXS/manifest.xml`: development CEP 12 manifest; the production build changes only `MainPath` to `./index.html`.
 - `player/lottie.js` and `player/lottie.min.js`: fixed local lottie-web player inputs.
 - `lib/CSInterface/`: byte-exact Adobe bridge, repository-authored ambient declaration, and provenance.
-- `scripts/`: deterministic generation, version, provenance, payload, QA, and release checks.
+- `scripts/`: deterministic generation, version, provenance, payload, and QA checks, and the release scripts.
 - `test/`: unit, integration, static-contract, server, and payload tests.
-- `.github/workflows/`: locked-mise and immutable-Yarn CI, trusted candidate signing, and protected release finalization.
+- `.github/workflows/`: checks, pull request policy, version pull request, and release.
 
 ## Version invariants
 
-`package.json.version` is the only product-version source. A pending major Changeset advances the seeded `5.12.0` package version to product version `6.0.0` during the release transaction.
+`package.json.version` is the only product-version source. The version pull request advances it from the pending Changesets with `version:packages`, which runs `changeset version` and then `version:sync`.
 
 `mise exec -- node scripts/ci/run-yarn.mjs version:sync` may update exactly these three values:
 
@@ -146,17 +156,26 @@ PNG palette values are exactly `0`, `32`, `64`, `128`, and `256`. `0` is a no-op
 - Verify repository-wide absence checks after feature removal.
 - Treat Windows/macOS × AE 2025/2026 results as manual-host evidence; never infer them from unit tests.
 
-## Release gate
+## Release
 
-Follow [the pull request release contract](release/PR_RELEASE.md): open a same-repository non-draft `develop`-to-`main` pull request, dispatch the candidate workflow from trusted `main` with its exact number and head SHA, test that immutable signed candidate, and let the protected finalizer integrate the tested release commit. A separate pull request merge after candidate approval is not permitted.
+1. Merging a Changeset into `develop` makes the Version workflow open or update the `chore: version packages` pull request, which applies `version:packages`.
+2. When the owner asks for a release, merge that pull request and run the Release workflow on `develop`. These two steps are the release decision. There is no other approval.
+3. The Release workflow checks and builds the commit, signs the payload, fast-forwards `main`, tags the commit `vX.Y.Z` and publishes the GitHub Release.
 
-The v6.0.0 public release is complete only when all four AE environments validate the identical candidate SHA and GitHub Release `v6.0.0` is public with exactly:
+Never create a version commit, tag, ZXP or GitHub Release by hand.
 
-- `bodygroovn-v6.0.0.zxp`
-- `bodygroovn-v6.0.0.zxp.sha256`
+A release is complete when `main` and the tag are on the released commit and GitHub Release `vX.Y.Z` is public with exactly:
 
-Before approval, do not push the locally created release commit, tag, or pending release ref. Do not reuse or modify the older draft Release ID `344027289`. Do not rebuild or resign during recovery; use only the explicitly selected candidate run and attempt. If any environment fails, block release and do not invent a fallback or replacement asset.
+- `bodygroovn-vX.Y.Z.zxp`
+- `bodygroovn-vX.Y.Z.zxp.sha256`
 
-Do not add branch rulesets or protection policies for v6.0.0. Do not make new product, compatibility, signing, security, or release-policy decisions without explicit user direction.
+Keep these properties of the workflow:
 
-After the first public release is verified, the remote `fix-ae26-gradient` branch may be deleted. Fast-forward `develop`; if that is impossible, use an `automation/reconcile-v6.0.0` pull request. Preserve the archive tag.
+- Only the `sign` job uses the `release-signing` environment, which holds the certificate and accepts runs on `develop` only. The job checks out only the signature verifiers and never runs repository dependencies or anything from the payload. Never run a `pull_request_target` workflow in this repository.
+- The certificate and the signed ZXP are verified before anything is published.
+- Nothing is public until the `publish` job has uploaded the files to a draft and compared them with the signed files.
+- A failed run can be rerun, or started again on the same commit. A published release or an existing tag is never replaced. If a published version is wrong, release a new one.
+
+Host tests do not block a release. Follow [Testing in After Effects](release/HOST_TESTING.md) when a change can affect the host. Leave the Release workflow's After Effects option off unless the released commit was tested in all four environments. The release notes then say that the version was not tested in After Effects.
+
+Do not reuse or modify the older draft Release ID `344027289`, and preserve the archive tag. Do not make new product, compatibility, signing, security, or release-policy decisions without explicit user direction.
