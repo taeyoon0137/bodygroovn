@@ -54,7 +54,7 @@ mise exec -- node scripts/ci/run-yarn.mjs version:check
 - Every install in automation must use `--immutable`.
 - Run Yarn through `scripts/ci/run-yarn.mjs`; it verifies the CLI SHA-256 before execution and avoids platform-specific command resolution.
 
-TypeScript 6 is limited to configuration, ambient declarations, and tests for v6.0.0. Do not convert production JavaScript or JSX to TypeScript in this release. See [ROADMAP.md](ROADMAP.md).
+TypeScript 7 is limited to configuration, ambient declarations, and tests. Do not convert production JavaScript or JSX to TypeScript in this release. See [ROADMAP.md](ROADMAP.md).
 
 ## Structure
 

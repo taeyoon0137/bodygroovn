@@ -4,7 +4,7 @@ This roadmap records deliberately deferred work. Neither phase is part of the bo
 
 ## Phase 2 — TypeScript application rewrite
 
-Rewrite the maintained JavaScript and JSX application surfaces as TypeScript and TSX. TypeScript 6 is used for configuration, declarations, and tests in v6.0.0, but production source conversion is intentionally deferred.
+Rewrite the maintained JavaScript and JSX application surfaces as TypeScript and TSX. TypeScript 7 is used for configuration, declarations, and tests, but production source conversion is intentionally deferred.
 
 Before implementation, define:
 

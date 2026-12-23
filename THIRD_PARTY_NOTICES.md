@@ -38,10 +38,10 @@ mise installs the locked development and CI copies of Node and Yarn. The CLI, ac
 
 The mise-managed Yarn CLI is downloaded from <https://repo.yarnpkg.com/4.18.0/packages/yarnpkg-cli/bin/yarn.js>. It is `3,784,908` bytes with SHA-256 `fb8b1d20be72a0b544a35bcec4c7ed0ff55a9b173c01f191b02ba164b2051db5` and remains subject to Yarn's BSD 2-Clause license. The CLI is a development and CI tool and is not included in the ZXP.
 
-## react-colorful 5.8.0
+## react-colorful 5.9.0
 
 - Copyright Vlad Shilov and contributors.
-- Source: <https://github.com/omgovich/react-colorful/tree/v5.8.0>
+- Source: <https://github.com/omgovich/react-colorful/tree/v5.9.0>
 - License: MIT.
 
 ## UPNG.js 2.1.0
