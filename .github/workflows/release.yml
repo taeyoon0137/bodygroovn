@@ -1,0 +1,157 @@
+name: Release
+
+# Run by hand on develop after the version pull request is merged. Checks and builds
+# the commit, signs that payload on Windows, then fast-forwards main, tags the commit
+# and publishes the GitHub Release. Nothing is public before the last job, and a
+# failed run can be rerun.
+#
+# Only the sign job can read the signing certificate. It runs no repository
+# dependency and nothing from the payload.
+
+on:
+  workflow_dispatch:
+    inputs:
+      after-effects-tested:
+        description: Tested in After Effects 2025 and 2026 on Windows and macOS
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the release can proceed
+        id: package
+        run: |
+          if [ -n "$(find .changeset -name '*.md' ! -name README.md)" ]; then
+            echo "::error::Changesets are pending. Merge the version pull request first."
+            exit 1
+          fi
+          git merge-base --is-ancestor origin/main HEAD || {
+            echo "::error::main has commits that are not on develop; cannot fast-forward."
+            exit 1
+          }
+          version="$(jq -er .version package.json)"
+          tagged="$(git rev-parse --verify --quiet "refs/tags/v$version^{commit}" || true)"
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::v$version is already released from another commit. Add a changeset first."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: prepare
+    uses: ./.github/workflows/check.yml
+
+  sign:
+    needs: [prepare, check]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment: release-signing
+    outputs:
+      sha256: ${{ steps.sign.outputs.sha256 }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out only the signature verifiers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/release/*.ps1
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-payload
+          path: payload
+      - name: Download and authenticate ZXPSignCmd 4.1.3
+        env:
+          SIGNER_URL: https://raw.githubusercontent.com/Adobe-CEP/CEP-Resources/fcee8de5537d2dd2ed3d91d5a495b7041155b280/ZXPSignCMD/4.1.3/x64/ZXPSignCmd.exe
+          SIGNER_SHA256: ffc2223167225ce61d024eb463fc5ad1a1be16133f99ef334a646f7311916c98
+        run: |
+          $signer = Join-Path $env:RUNNER_TEMP ZXPSignCmd.exe
+          Invoke-WebRequest -Uri $env:SIGNER_URL -OutFile $signer
+          if ((Get-Item $signer).Length -ne 4542464) { throw 'ZXPSignCmd byte length mismatch' }
+          $actual = (Get-FileHash $signer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -cne $env:SIGNER_SHA256) { throw "ZXPSignCmd SHA-256 mismatch: $actual" }
+          "SIGNER=$signer" | Out-File -Append $env:GITHUB_ENV
+      - name: Decode and authenticate the signing certificate
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.ZXP_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.ZXP_CERTIFICATE_PASSWORD }}
+          EXPECTED_FINGERPRINT: ${{ secrets.ZXP_SIGNING_CERT_FINGERPRINT_SHA256 }}
+        run: |
+          $certificatePath = Join-Path $env:RUNNER_TEMP bodygroovn-release.p12
+          [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:CERTIFICATE_BASE64))
+          ./scripts/release/verify-signing-certificate.ps1 `
+            -CertificatePath $certificatePath `
+            -CertificatePassword $env:CERTIFICATE_PASSWORD `
+            -ExpectedFingerprint $env:EXPECTED_FINGERPRINT
+          "CERTIFICATE_PATH=$certificatePath" | Out-File -Append $env:GITHUB_ENV
+      - name: Sign and verify the payload
+        id: sign
+        env:
+          CERTIFICATE_PASSWORD: ${{ secrets.ZXP_CERTIFICATE_PASSWORD }}
+          CERTIFICATE_FINGERPRINT: ${{ secrets.ZXP_SIGNING_CERT_FINGERPRINT_SHA256 }}
+          TIMESTAMP_AUTHORITY: http://timestamp.digicert.com/
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Path signed | Out-Null
+          $name = "bodygroovn-v${env:VERSION}.zxp"
+          $zxp = Join-Path $PWD "signed/$name"
+          & $env:SIGNER -sign payload $zxp $env:CERTIFICATE_PATH $env:CERTIFICATE_PASSWORD -tsa $env:TIMESTAMP_AUTHORITY
+          if ($LASTEXITCODE -ne 0) { throw 'ZXPSignCmd sign failed' }
+          $verifyLog = Join-Path $env:RUNNER_TEMP zxp-verify.txt
+          "Configured timestamp authority: $env:TIMESTAMP_AUTHORITY" | Set-Content -Path $verifyLog -Encoding utf8NoBOM
+          & $env:SIGNER -verify $zxp -certInfo 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $verifyLog -Append
+          if ($LASTEXITCODE -ne 0) { throw 'ZXPSignCmd verify failed' }
+          ./scripts/release/verify-zxp-signature.ps1 `
+            -ZxpPath $zxp `
+            -VerificationLogPath $verifyLog `
+            -ExpectedFingerprint $env:CERTIFICATE_FINGERPRINT
+          $sha256 = (Get-FileHash $zxp -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$zxp.sha256", "$sha256  $name`n")
+          "sha256=$sha256" | Out-File -Append $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-zxp
+          path: signed
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [prepare, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-zxp
+          path: signed
+      - name: Fast-forward main, tag and publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA256: ${{ needs.sign.outputs.sha256 }}
+          AFTER_EFFECTS_TESTED: ${{ inputs.after-effects-tested }}
+        run: bash scripts/release/publish.sh signed

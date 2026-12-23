@@ -19,6 +19,7 @@
     "lint": "biome ci --error-on-warnings",
     "typecheck": "tsc --noEmit",
     "version:sync": "node scripts/sync-version.mjs",
+    "version:packages": "changeset version && node scripts/sync-version.mjs",
     "version:check": "node scripts/sync-version.mjs --check",
     "check:csinterface": "node scripts/check-csinterface.mjs",
     "check:generated": "node scripts/check-generated.mjs",
