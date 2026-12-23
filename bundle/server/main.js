@@ -30,10 +30,16 @@ class ImageWorkerQueue {
 }
 const ASF_HEADER = Buffer.from('3026b2758e66cf11a6d9', 'hex');
 const ASF_STREAM_PROPERTIES = Buffer.from('9107dcb7b7a9cf118ee600c00c205365', 'hex');
-// file-type 16 never returns when an ASF object is smaller than its own 24-byte header.
+// file-type 16 never returns when an ASF object has size 0. No valid object is smaller than its
+// own 24-byte header. Like file-type, look for the ASF header after any leading ID3 tags.
 function hasInvalidAsfObject(buffer) {
-  if (!buffer.subarray(0, 10).equals(ASF_HEADER)) return false;
-  let position = 30;
+  let start = 0;
+  while (start + 10 <= buffer.length && buffer.toString('latin1', start, start + 3) === 'ID3') {
+    // The same length calculation as file-type, which masks only the last byte.
+    start += 10 + ((buffer[start + 9] & 0x7f) | (buffer[start + 8] << 7) | (buffer[start + 7] << 14) | (buffer[start + 6] << 21));
+  }
+  if (!buffer.subarray(start, start + 10).equals(ASF_HEADER)) return false;
+  let position = start + 30;
   while (position + 24 < buffer.length) {
     if (buffer.subarray(position, position + 16).equals(ASF_STREAM_PROPERTIES)) return false;
     const size = Number(buffer.readBigUInt64LE(position + 16));
