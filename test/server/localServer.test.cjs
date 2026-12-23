@@ -430,7 +430,7 @@ test('detects ASF files with an object too small to hold its header without hang
   assert.equal((await f.request('/ping')).status, 200);
 });
 
-test('answers 408 when the request body stops or the work takes too long', { timeout: 10000 }, async (t) => {
+test('answers 408 when the request body stops and 504 when the work takes too long', { timeout: 10000 }, async (t) => {
   const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bodygroovn-timeout-'));
   const workerPath = path.join(root, 'stall.cjs');
   const imagePath = path.join(root, 'image.png');
@@ -449,9 +449,8 @@ test('answers 408 when the request body stops or the work takes too long', { tim
     request.write(body);
     if (end) request.end();
   });
-  const expected = { status: 408, code: 'REQUEST_TIMEOUT' };
-  assert.deepEqual(await send('/encode', { 'Content-Length': 100 }, '{', false), expected);
-  assert.deepEqual(await send('/processImage', {}, JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }), true), expected);
+  assert.deepEqual(await send('/encode', { 'Content-Length': 100 }, '{', false), { status: 408, code: 'REQUEST_TIMEOUT' });
+  assert.deepEqual(await send('/processImage', {}, JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }), true), { status: 504, code: 'REQUEST_TIMEOUT' });
 });
 
 test('closes the connection when the client stops reading a response', { timeout: 10000 }, async (t) => {
@@ -485,7 +484,7 @@ test('starts no image worker after the server has closed', { timeout: 10000 }, a
   const held = new Promise((resolve) => { release = resolve; });
   const pathCheck = t.mock.method(fs.promises, 'realpath', async (...args) => { await held; return realpath(...args); });
   const response = await f.request('/processImage', { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }) });
-  assert.equal(response.status, 408);
+  assert.equal(response.status, 504);
   assert.ok(pathCheck.mock.callCount() > 0);
   await response.arrayBuffer();
   await f.controller.close();
