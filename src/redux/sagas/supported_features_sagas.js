@@ -12,7 +12,7 @@ function *ping() {
 	while(true) {
 		const selectedProperties = yield call(getSelectedProperties)
     yield put(featuresSelectionUpdated(selectedProperties));
-		yield call(delay, 250)
+		yield delay(250)
 	}
 }
 

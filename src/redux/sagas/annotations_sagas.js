@@ -13,7 +13,7 @@ import {
 function *ping() {
 	while(true) {
 		getCurrentLayers()
-		yield call(delay, 250)
+		yield delay(250)
 	}
 }
 

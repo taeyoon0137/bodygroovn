@@ -80,7 +80,7 @@ function *ping() {
 			}
 		} catch(err) {
 		}
-		yield call(delay, 50)
+		yield delay(50)
 	}
 }
 
@@ -90,7 +90,7 @@ function *timelineLockPing() {
 			ping: call(ping),
 			progress: take(actions.PREVIEW_ANIMATION_PROGRESS),
 		})
-		yield call(delay, 1000)
+		yield delay(1000)
 	}
 }
 
