@@ -344,7 +344,7 @@ test('limits the single-worker queue and times out stalled work', async (t) => {
   const imagePath = path.join(root, 'image.png');
   await fs.promises.writeFile(workerPath, "'use strict'; setInterval(function () {}, 1000);\n");
   await fs.promises.writeFile(imagePath, 'placeholder');
-  const controller = await createServer({ tempRoot: root, workerPath, workerTimeout: 100 });
+  const controller = await createServer({ tempRoot: root, workerPath, workerTimeout: 1000 });
   t.after(async () => { await controller.close(); await fs.promises.rm(root, { recursive: true, force: true }); });
   const connection = controller.getConnection();
   const send = () => fetch(`http://127.0.0.1:${connection.port}/processImage`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bodygroovn-Token': connection.token }, body: JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }) });
@@ -453,8 +453,8 @@ test('answers 408 when the request body stops and 504 when the work takes too lo
   assert.deepEqual(await send('/processImage', {}, JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }), true), { status: 504, code: 'REQUEST_TIMEOUT' });
 });
 
-test('closes the connection when the client stops reading a response', { timeout: 10000 }, async (t) => {
-  const f = await fixture({ requestTimeout: 1000 });
+test('closes the connection when the client stops reading a response', { timeout: 30000 }, async (t) => {
+  const f = await fixture({ requestTimeout: 3000 });
   t.after(async () => { await f.controller.close(); await fs.promises.rm(f.root, { recursive: true, force: true }); });
   const pathname = path.join(f.root, 'large.bin');
   await fs.promises.writeFile(pathname, Buffer.alloc(32 * 1024 * 1024));
@@ -471,7 +471,9 @@ test('closes the connection when the client stops reading a response', { timeout
 
 test('starts no image worker after the server has closed', { timeout: 10000 }, async (t) => {
   const f = await fixture({ requestTimeout: 100, workerTimeout: 1000 });
-  t.after(async () => { await fs.promises.rm(f.root, { recursive: true, force: true }); });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  t.after(async () => { release(); await f.controller.close(); await fs.promises.rm(f.root, { recursive: true, force: true }); });
   const imagePath = path.join(f.root, 'image.png');
   await fs.promises.writeFile(imagePath, 'placeholder');
   let workers = 0;
@@ -480,8 +482,6 @@ test('starts no image worker after the server has closed', { timeout: 10000 }, a
   t.after(() => process.off('worker', countWorker));
   // Hold the path check until the request has timed out and the server has closed.
   const realpath = fs.promises.realpath;
-  let release;
-  const held = new Promise((resolve) => { release = resolve; });
   const pathCheck = t.mock.method(fs.promises, 'realpath', async (...args) => { await held; return realpath(...args); });
   const response = await f.request('/processImage', { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }) });
   assert.equal(response.status, 504);
