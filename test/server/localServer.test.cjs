@@ -413,11 +413,15 @@ test('detects ASF files with an object too small to hold its header without hang
   const object = (id, size, body = '') => { const header = Buffer.alloc(24); header.write(id, 'hex'); header.writeBigUInt64LE(BigInt(size), 16); return Buffer.concat([header, Buffer.from(body, 'hex')]); };
   const video = object('9107dcb7b7a9cf118ee600c00c205365', 40, 'c0ef19bc4d5bcf11a8fd00805f5c442b');
   const padding = object('74d40618dfca0945a4ba9aabcb96aae8', 24);
+  const id3 = (length) => Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, length >> 7, length & 0x7f]), Buffer.alloc(length)]);
   const generic = 'application/vnd.ms-asf';
   // The zero-size cases must not reach file-type, so a regression would block this process.
   for (const [name, content, mime] of [
     ['zero size', asf(object('00', 0)), generic],
     ['zero size after a valid object', asf(padding, object('00', 0)), generic],
+    ['zero size after an ID3 tag', Buffer.concat([id3(0), asf(object('00', 0))]), generic],
+    ['zero size after two ID3 tags', Buffer.concat([id3(200), id3(5), asf(object('00', 0))]), generic],
+    ['valid video after an ID3 tag', Buffer.concat([id3(200), asf(video)]), 'video/x-ms-asf'],
     ['size below the header', asf(object('00', 23)), generic],
     ['valid video', asf(video), 'video/x-ms-asf'],
     ['valid video after another object', asf(padding, video), 'video/x-ms-asf'],
