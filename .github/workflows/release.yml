@@ -57,6 +57,8 @@ jobs:
   check:
     needs: prepare
     uses: ./.github/workflows/check.yml
+    with:
+      all-platforms: true
 
   sign:
     needs: [prepare, check]
