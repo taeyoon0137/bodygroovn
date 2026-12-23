@@ -354,8 +354,8 @@ test('limits the single-worker queue and times out stalled work', async (t) => {
   assert.equal(statuses.filter(status => status === 504).length, 5);
 });
 
-test('returns explicit 400, 408, 422, and 500 statuses', async (t) => {
-  const f = await fixture({ requestTimeout: 30 });
+test('returns explicit 400, 422, and 500 statuses', async (t) => {
+  const f = await fixture();
   t.after(async () => { await f.controller.close(); await fs.promises.rm(f.root, { recursive: true, force: true }); });
   const imagePath = path.join(f.root, 'image.png');
   await fs.promises.writeFile(imagePath, 'placeholder');
@@ -364,12 +364,6 @@ test('returns explicit 400, 408, 422, and 500 statuses', async (t) => {
   const invalidAnimation = path.join(f.root, 'broken.json');
   await fs.promises.writeFile(invalidAnimation, '{');
   assert.equal((await f.request('/splitAnimation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origin: encodeURIComponent(f.root), destination: encodeURIComponent(f.root), fileName: 'broken', time: 1 }) })).status, 422);
-  const timeoutStatus = await new Promise((resolve, reject) => {
-    const request = http.request({ hostname: '127.0.0.1', port: f.connection.port, path: '/encode', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': 100, 'X-Bodygroovn-Token': f.connection.token } }, (response) => { resolve(response.statusCode); response.resume(); });
-    request.on('error', reject);
-    request.write('{');
-  });
-  assert.equal(timeoutStatus, 408);
 
   const crashingWorker = path.join(f.root, 'crash.cjs');
   await fs.promises.writeFile(crashingWorker, "throw new Error('worker crash');\n");
@@ -434,4 +428,44 @@ test('detects ASF files with an object too small to hold its header without hang
     assert.deepEqual((await response.json()).data.fileType, { ext: 'asf', mime }, name);
   }
   assert.equal((await f.request('/ping')).status, 200);
+});
+
+test('answers 408 when the request body stops or the work takes too long', { timeout: 10000 }, async (t) => {
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bodygroovn-timeout-'));
+  const workerPath = path.join(root, 'stall.cjs');
+  const imagePath = path.join(root, 'image.png');
+  await fs.promises.writeFile(workerPath, "'use strict'; setInterval(function () {}, 1000);\n");
+  await fs.promises.writeFile(imagePath, 'placeholder');
+  const controller = await createServer({ tempRoot: root, workerPath, requestTimeout: 100 });
+  t.after(async () => { await controller.close(); await fs.promises.rm(root, { recursive: true, force: true }); });
+  const { port, token } = controller.getConnection();
+  const send = (pathname, headers, body, end) => new Promise((resolve, reject) => {
+    const request = http.request({ hostname: '127.0.0.1', port, path: pathname, method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bodygroovn-Token': token, ...headers } }, (response) => {
+      let text = '';
+      response.on('data', (chunk) => { text += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, code: JSON.parse(text).error.code }));
+    });
+    request.on('error', reject);
+    request.write(body);
+    if (end) request.end();
+  });
+  const expected = { status: 408, code: 'REQUEST_TIMEOUT' };
+  assert.deepEqual(await send('/encode', { 'Content-Length': 100 }, '{', false), expected);
+  assert.deepEqual(await send('/processImage', {}, JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }), true), expected);
+});
+
+test('closes the connection when the client stops reading a response', { timeout: 10000 }, async (t) => {
+  const f = await fixture({ requestTimeout: 1000 });
+  t.after(async () => { await f.controller.close(); await fs.promises.rm(f.root, { recursive: true, force: true }); });
+  const pathname = path.join(f.root, 'large.bin');
+  await fs.promises.writeFile(pathname, Buffer.alloc(32 * 1024 * 1024));
+  const closed = new Promise((resolve) => { f.controller.server.once('connection', (socket) => socket.once('close', resolve)); });
+  const request = http.request({ hostname: '127.0.0.1', port: f.connection.port, path: '/encode', method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bodygroovn-Token': f.connection.token } });
+  t.after(() => request.destroy());
+  const response = new Promise((resolve, reject) => { request.once('response', resolve); request.on('error', reject); });
+  request.end(JSON.stringify({ path: encodeURIComponent(pathname) }));
+  const stalled = await response;
+  stalled.on('error', () => {});
+  assert.equal(stalled.statusCode, 200);
+  await closed;
 });
