@@ -404,3 +404,30 @@ test('reads at most 8192 bytes for type detection without an encode-size ceiling
     assert.equal(response.status, 200, paletteColors);
   }
 });
+
+test('detects ASF files with an object too small to hold its header without hanging', { timeout: 10000 }, async (t) => {
+  const f = await fixture();
+  t.after(async () => { await f.controller.close(); await fs.promises.rm(f.root, { recursive: true, force: true }); });
+  const pathname = path.join(f.root, 'media.wmv');
+  const asf = (...objects) => Buffer.concat([Buffer.from('3026b2758e66cf11a6d900aa0062ce6c', 'hex'), Buffer.alloc(14), ...objects, Buffer.alloc(64)]);
+  const object = (id, size, body = '') => { const header = Buffer.alloc(24); header.write(id, 'hex'); header.writeBigUInt64LE(BigInt(size), 16); return Buffer.concat([header, Buffer.from(body, 'hex')]); };
+  const video = object('9107dcb7b7a9cf118ee600c00c205365', 40, 'c0ef19bc4d5bcf11a8fd00805f5c442b');
+  const padding = object('74d40618dfca0945a4ba9aabcb96aae8', 24);
+  const generic = 'application/vnd.ms-asf';
+  // The zero-size cases must not reach file-type, so a regression would block this process.
+  for (const [name, content, mime] of [
+    ['zero size', asf(object('00', 0)), generic],
+    ['zero size after a valid object', asf(padding, object('00', 0)), generic],
+    ['size below the header', asf(object('00', 23)), generic],
+    ['valid video', asf(video), 'video/x-ms-asf'],
+    ['valid video after another object', asf(padding, video), 'video/x-ms-asf'],
+    ['object larger than the file', asf(object('00', 2 ** 40)), generic],
+    ['truncated', asf().subarray(0, 32), generic],
+  ]) {
+    await fs.promises.writeFile(pathname, content);
+    const response = await f.request('/getType', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: encodeURIComponent(pathname) }) });
+    assert.equal(response.status, 200, name);
+    assert.deepEqual((await response.json()).data.fileType, { ext: 'asf', mime }, name);
+  }
+  assert.equal((await f.request('/ping')).status, 200);
+});

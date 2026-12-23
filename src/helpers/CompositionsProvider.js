@@ -479,9 +479,26 @@ async function getSavingPath(path) {
 	)
 }
 
+// The host doubles every backslash when it reads the value, so it is stored with single ones.
+// That format cannot hold any other JSON escape, such as a quote or a line break. Data that
+// needs one is stored percent-encoded, and everything else stays readable by older versions.
+function encodeProjectData(data) {
+	const json = JSON.stringify(data)
+	const hasOtherEscapes = json.replace(/\\\\/g, '').includes('\\')
+	return hasOtherEscapes ? encodeURIComponent(json) : json.replace(/\\\\/g, '\\')
+}
+
+function decodeProjectData(value) {
+	return typeof value === 'string' && value.startsWith('%7B') ? JSON.parse(decodeURIComponent(value)) : value
+}
+
+function toScriptString(value) {
+	return JSON.stringify(value).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+}
+
 async function saveProjectDataToXMP(data) {
 	return new Promise(async function(resolve, reject) {
-		var eScript = '$.__bodymovin.bm_XMPHelper.setMetadata("config", \'' + JSON.stringify(data) + '\')';
+		var eScript = '$.__bodymovin.bm_XMPHelper.setMetadata("config", ' + toScriptString(encodeProjectData(data)) + ')';
 		csInterface.evalScript(eScript);
 		setStorageLocation('xmp');
 		resolve();
@@ -489,10 +506,10 @@ async function saveProjectDataToXMP(data) {
 }
 
 async function getProjectDataFromXMP() {
-	return getXMPValue(
+	return decodeProjectData(await getXMPValue(
 		"config",
 		true,
-	)
+	))
 }
 
 async function setStorageLocation(location) {
