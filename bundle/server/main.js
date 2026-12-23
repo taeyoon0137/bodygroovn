@@ -28,7 +28,21 @@ class ImageWorkerQueue {
   drain() { if (this.active || !this.queue.length) return; this.active = true; const job = this.queue.shift(); const worker = new Worker(this.workerPath, { workerData: job.payload }); let settled = false; this.current = { job, worker }; const finish = (callback, value) => { if (settled) return; settled = true; clearTimeout(timer); worker.terminate(); this.active = false; this.current = null; callback(value); this.drain(); }; const timer = setTimeout(() => finish(job.reject, new HttpError(504, 'WORKER_TIMEOUT', 'Image processing timed out.')), this.timeout); worker.once('message', (message) => message && message.ok ? finish(job.resolve, message.data) : finish(job.reject, new HttpError(message.status || 422, message.code || 'IMAGE_REJECTED', message.message || 'The PNG could not be processed.'))); worker.once('error', (error) => finish(job.reject, error)); worker.once('exit', (code) => { if (code !== 0) finish(job.reject, new Error(`Image worker exited with code ${code}.`)); }); }
   close() { if (this.current) { this.current.worker.terminate(); this.current.job.reject(new Error('Server closed.')); this.current = null; this.active = false; } this.queue.splice(0).forEach((job) => job.reject(new Error('Server closed.'))); }
 }
-async function getFileType(buffer) { const module = require('file-type'); return (module.fromBuffer || module.fileTypeFromBuffer)(buffer); }
+const ASF_HEADER = Buffer.from('3026b2758e66cf11a6d9', 'hex');
+const ASF_STREAM_PROPERTIES = Buffer.from('9107dcb7b7a9cf118ee600c00c205365', 'hex');
+// file-type 16 never returns when an ASF object is smaller than its own 24-byte header.
+function hasInvalidAsfObject(buffer) {
+  if (!buffer.subarray(0, 10).equals(ASF_HEADER)) return false;
+  let position = 30;
+  while (position + 24 < buffer.length) {
+    if (buffer.subarray(position, position + 16).equals(ASF_STREAM_PROPERTIES)) return false;
+    const size = Number(buffer.readBigUInt64LE(position + 16));
+    if (size < 24) return true;
+    position += size;
+  }
+  return false;
+}
+async function getFileType(buffer) { if (hasInvalidAsfObject(buffer)) return { ext: 'asf', mime: 'application/vnd.ms-asf' }; const module = require('file-type'); return (module.fromBuffer || module.fileTypeFromBuffer)(buffer); }
 async function detectPathType(pathname, detectFileType) { const handle = await fs.promises.open(pathname, 'r'); try { const buffer = Buffer.alloc(LIMITS.typeRead); const result = await handle.read(buffer, 0, buffer.length, 0); return await detectFileType(buffer.subarray(0, result.bytesRead)) || null; } finally { await handle.close(); } }
 function tokenMatches(actual, expected) { return typeof actual === 'string' && /^[0-9a-f]{64}$/.test(actual) && crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected)); }
 
