@@ -1,5 +1,12 @@
 # @taeyoon0137/bodygroovn
 
+## 6.0.3
+
+### Patch Changes
+
+- 71bd481: Fix an image job starting after the local server has closed, which could keep its process running for up to a minute.
+- 71bd481: Fix the local server closing the connection without an answer when a request takes longer than its time limit. It now reports a timeout error.
+
 ## 6.0.2
 
 ### Patch Changes
