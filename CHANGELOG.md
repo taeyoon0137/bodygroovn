@@ -1,5 +1,12 @@
 # @taeyoon0137/bodygroovn
 
+## 6.0.2
+
+### Patch Changes
+
+- 8e72e02: Fix the local server hanging on damaged WMV, WMA and ASF files.
+- 8e72e02: Fix settings saved in the project file being lost when a composition name or another value contains quotes, apostrophes or line breaks.
+
 ## 6.0.1
 
 ### Patch Changes
