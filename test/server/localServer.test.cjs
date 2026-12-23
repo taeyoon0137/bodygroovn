@@ -465,7 +465,31 @@ test('closes the connection when the client stops reading a response', { timeout
   const response = new Promise((resolve, reject) => { request.once('response', resolve); request.on('error', reject); });
   request.end(JSON.stringify({ path: encodeURIComponent(pathname) }));
   const stalled = await response;
-  stalled.on('error', () => {});
+  stalled.on('error', () => { /* The server drops this response on purpose. */ });
   assert.equal(stalled.statusCode, 200);
   await closed;
+});
+
+test('starts no image worker after the server has closed', { timeout: 10000 }, async (t) => {
+  const f = await fixture({ requestTimeout: 100, workerTimeout: 1000 });
+  t.after(async () => { await fs.promises.rm(f.root, { recursive: true, force: true }); });
+  const imagePath = path.join(f.root, 'image.png');
+  await fs.promises.writeFile(imagePath, 'placeholder');
+  let workers = 0;
+  const countWorker = () => { workers += 1; };
+  process.on('worker', countWorker);
+  t.after(() => process.off('worker', countWorker));
+  // Hold the path check until the request has timed out and the server has closed.
+  const realpath = fs.promises.realpath;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const pathCheck = t.mock.method(fs.promises, 'realpath', async (...args) => { await held; return realpath(...args); });
+  const response = await f.request('/processImage', { method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ path: encodeURIComponent(imagePath), paletteColors: 32 }) });
+  assert.equal(response.status, 408);
+  assert.ok(pathCheck.mock.callCount() > 0);
+  await response.arrayBuffer();
+  await f.controller.close();
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(workers, 0);
 });
