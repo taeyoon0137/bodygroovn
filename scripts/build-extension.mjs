@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -112,7 +112,7 @@ async function generatePlayerPayload() {
   const demoTemplate = await readFile(projectPath('bundle', 'assets', 'player', 'demo.html'), 'utf8')
   const marker = /<!-- build:scripto --><script>[\s\S]*?<\/script><!-- endbuild -->/
   const matches = demoTemplate.match(marker)
-  if (!matches || matches.length !== 1) {
+  if (matches?.length !== 1) {
     throw new Error('Demo template must contain exactly one player insertion marker')
   }
 

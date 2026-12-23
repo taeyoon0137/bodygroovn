@@ -1,0 +1,156 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["@taeyoon0137/configs/biome", "@taeyoon0137/configs/biome/react"],
+  "files": {
+    "includes": ["!bundle", "!lib/CSInterface/CSInterface.js", "!player", "!.yarn", "!src/lottie.js"]
+  },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "javascript": {
+    "globals": ["__BODYGROOVN_VERSION__", "CSInterface", "SystemPath"]
+  },
+  "linter": {
+    "rules": {
+      "complexity": {
+        "noExtraBooleanCast": "error",
+        "noUselessCatch": "error",
+        "noUselessEscapeInRegex": "error",
+        "noUselessThisAlias": "error",
+        "noUselessTypeConstraint": "error"
+      },
+      "correctness": {
+        "noUndeclaredVariables": "error"
+      },
+      "nursery": {
+        "useReactCompiler": "error"
+      },
+      "suspicious": {
+        "noConstantBinaryExpressions": "error",
+        "noEmptyBlockStatements": "error",
+        "noUnusedExpressions": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["*.mjs", "scripts/**", "test/**", "!scripts/release/**"],
+      "assist": { "enabled": true }
+    },
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noStaticElementInteractions": "off",
+            "useButtonType": "off",
+            "useKeyWithClickEvents": "off",
+            "useValidAnchor": "off"
+          },
+          "complexity": {
+            "useArrowFunction": "off",
+            "useLiteralKeys": "off",
+            "useOptionalChain": "off"
+          },
+          "correctness": {
+            "noInnerDeclarations": "off",
+            "noUnusedFunctionParameters": "off",
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          },
+          "style": {
+            "useConst": "off",
+            "useTemplate": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off",
+            "noAsyncPromiseExecutor": "off",
+            "noEmptyBlockStatements": "off",
+            "noGlobalIsNan": "off",
+            "noPrototypeBuiltins": "off",
+            "useIterableCallbackReturn": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/regression/**"],
+      "linter": { "rules": { "correctness": { "noComponentHookFactories": "off" } } }
+    },
+    {
+      "includes": ["src/components/alerts/StorageAlert.jsx"],
+      "linter": { "rules": { "complexity": { "useIndexOf": "off" } } }
+    },
+    {
+      "includes": ["src/components/color/ColorPicker.jsx"],
+      "linter": { "rules": { "a11y": { "useAriaPropsSupportedByRole": "off" } } }
+    },
+    {
+      "includes": ["src/helpers/FileSaver.js"],
+      "linter": { "rules": { "suspicious": { "useIsArray": "off" } } }
+    },
+    {
+      "includes": ["src/helpers/expressions/expressions.js"],
+      "linter": {
+        "rules": { "complexity": { "noUselessEscapeInRegex": "off" }, "security": { "noGlobalEval": "off" } }
+      }
+    },
+    {
+      "includes": ["src/helpers/expressions/valueAssignmentHelper.js", "src/helpers/reports/counter.js"],
+      "linter": { "rules": { "complexity": { "noUselessTernary": "off" } } }
+    },
+    {
+      "includes": ["src/helpers/templates/helpers/compareOperation.js"],
+      "linter": { "rules": { "suspicious": { "noDoubleEquals": "off" } } }
+    },
+    {
+      "includes": ["src/redux/reducers/compositions.js"],
+      "linter": { "rules": { "suspicious": { "noConstantBinaryExpressions": "off" } } }
+    },
+    {
+      "includes": ["src/views/preview/scrubber/PreviewScrubber.jsx"],
+      "linter": { "rules": { "a11y": { "noAutofocus": "off", "noSvgWithoutTitle": "off" } } }
+    },
+    {
+      "includes": ["src/views/report/components/Message.jsx"],
+      "linter": { "rules": { "a11y": { "noAmbiguousAnchorText": "off" } } }
+    },
+    {
+      "includes": ["src/views/supported_features/SupportedFeatures.jsx"],
+      "linter": { "rules": { "a11y": { "useIframeTitle": "off" } } }
+    },
+    {
+      "includes": ["public/reset.css", "src/reset.css"],
+      "linter": {
+        "rules": { "suspicious": { "noDuplicateProperties": "off", "noShorthandPropertyOverrides": "off" } }
+      }
+    },
+    {
+      "includes": ["src/App.css", "src/index.css"],
+      "linter": {
+        "rules": { "a11y": { "useGenericFontNames": "off" }, "complexity": { "noImportantStyles": "off" } }
+      }
+    },
+    {
+      "includes": ["index.html"],
+      "linter": {
+        "rules": {
+          "complexity": { "noArguments": "off", "useArrowFunction": "off" },
+          "suspicious": { "noEmptyBlockStatements": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": { "noNamespace": "error", "useAsConstAssertion": "error" },
+          "suspicious": { "noVar": "error" }
+        }
+      }
+    },
+    {
+      "includes": ["lib/CSInterface/CSInterface.d.ts"],
+      "linter": { "rules": { "complexity": { "noStaticOnlyClass": "off" } } }
+    }
+  ]
+}

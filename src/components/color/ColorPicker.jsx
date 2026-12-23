@@ -50,8 +50,7 @@ function ColorPicker({ color, onChange, onChangeComplete, presets = DEFAULT_PRES
     if (nextColor) {
       draftRef.current = nextColor
       committedRef.current = nextColor
-      // The adapter owns an interaction draft that must follow external resets.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // biome-ignore lint/nursery/useReactCompiler: The adapter owns an interaction draft that must follow external resets.
       setDraftColor(nextColor)
       setHexInput(nextColor.slice(1))
     }

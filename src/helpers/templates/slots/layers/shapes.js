@@ -145,7 +145,7 @@ const searchPropertyInRepeater = (data, parentPath) => {
 
 const searchPropertyInGroup2 = (data, parentPath) => {
   const path = [...parentPath, data.nm || shapeTypes.GROUP];
-  return iterateShapes(data.it, path); // eslint-disable-line no-use-before-define
+  return iterateShapes(data.it, path);
 }
 
 const iterateShapes = (shapes, path) => {

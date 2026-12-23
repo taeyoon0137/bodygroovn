@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
-import { defineConfig } from 'vitest/config'
+
 import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
 
 const require = createRequire(import.meta.url)
 const { version } = require('./package.json')

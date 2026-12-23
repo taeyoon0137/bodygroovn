@@ -542,7 +542,7 @@ function process(expressionStr) {
 	if(expressionIsConstant(parsed)) {
 		return {
 			isStatic: true,
-			text: eval(expressionStr), // eslint-disable-line
+			text: eval(expressionStr),
 		}
 	}
 	var body = parsed.body;

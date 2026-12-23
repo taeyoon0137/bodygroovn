@@ -7,7 +7,7 @@ const compare = (operation, left, right) => {
     case '===':
       return left === right;
     case '==':
-      return left == right; // eslint-disable-line eqeqeq
+      return left == right;
     case '<':
       return left < right;
     case '<=':

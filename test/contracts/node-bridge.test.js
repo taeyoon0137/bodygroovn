@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import vm from 'node:vm'
 
@@ -50,7 +50,7 @@ describe('CEP Node bridge boundary', () => {
     const createServer = vi.fn(async() => {
       const id = controllers.length + 1
       const controller = {
-        close: vi.fn(async() => {}),
+        close: vi.fn(async() => undefined),
         getConnection: vi.fn(() => ({
           port: 3000 + id,
           token: id.toString(16).padStart(64, '0'),

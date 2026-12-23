@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, readFile, readdir } from 'node:fs/promises'
+import { access, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -180,14 +180,14 @@ function rendererArrayDefinitions(contents, name) {
 }
 
 function astPropertyName(property) {
-  if (!property || property.type !== 'Property') return null
+  if (property?.type !== 'Property') return null
   if (!property.computed && property.key.type === 'Identifier') return property.key.name
   if (property.key.type === 'Literal' && typeof property.key.value === 'string') return property.key.value
   return null
 }
 
 function rendererMemberName(node) {
-  if (!node || node.type !== 'MemberExpression' || node.computed
+  if (node?.type !== 'MemberExpression' || node.computed
     || node.object.type !== 'Identifier' || node.object.name !== 'rendererTypes'
     || node.property.type !== 'Identifier') return null
   return node.property.name
@@ -198,7 +198,7 @@ function walkAst(node, visit) {
   visit(node)
   for (const [key, child] of Object.entries(node)) {
     if (key === 'range' || key === 'loc' || key === 'raw') continue
-    if (Array.isArray(child)) child.forEach(item => walkAst(item, visit))
+    if (Array.isArray(child)) child.forEach(item => { walkAst(item, visit) })
     else if (child && typeof child === 'object') walkAst(child, visit)
   }
 }
@@ -230,7 +230,7 @@ export function extractRendererMessageContract(relativePath, contents, removedRe
         renderers: fallback.renderers,
       }
     } else if (node.type === 'MemberExpression') return null
-    if (!renderers || !renderers.length || !renderers.every(Boolean)) {
+    if (!renderers?.length || !renderers.every(Boolean)) {
       throw new Error(`${relativePath} contains an unresolved renderer membership`)
     }
     return {
@@ -260,7 +260,7 @@ export function extractRendererMessageContract(relativePath, contents, removedRe
           })
         }
       }
-      node.properties.forEach(property => visit(property, context))
+      node.properties.forEach(property => { visit(property, context) })
       return
     }
     if (node.type === 'Property') {
@@ -277,12 +277,12 @@ export function extractRendererMessageContract(relativePath, contents, removedRe
       return
     }
     if (node.type === 'ArrayExpression') {
-      node.elements.forEach((element, index) => visit(element, [...context, `[${index}]`]))
+      node.elements.forEach((element, index) => { visit(element, [...context, `[${index}]`]) })
       return
     }
     for (const [key, child] of Object.entries(node)) {
       if (key === 'range' || key === 'loc' || key === 'raw') continue
-      if (Array.isArray(child)) child.forEach(item => visit(item, context))
+      if (Array.isArray(child)) child.forEach(item => { visit(item, context) })
       else if (child && typeof child === 'object') visit(child, context)
     }
   }

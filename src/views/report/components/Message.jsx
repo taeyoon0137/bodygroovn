@@ -131,10 +131,6 @@ class Message extends React.Component {
     <div>This shape property is not supported</div>
   )
 
-  buildUnhandledShape = () => (
-    <div>This shape property is not supported</div>
-  )
-
   buildPuckerAndBloatProperties = () => (
     <div>Pucker and bloat is not supported by these renderers</div>
   )

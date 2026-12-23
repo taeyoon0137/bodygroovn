@@ -1,9 +1,9 @@
 'use strict';
-const assert = require('assert').strict;
-const fs = require('fs');
-const http = require('http');
-const os = require('os');
-const path = require('path');
+const assert = require('node:assert').strict;
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
 
 const serverEntry = path.resolve(process.argv[2] || 'build/bodygroovn/server/main.js');
 const workerEntry = path.resolve(process.argv[3] || 'build/bodygroovn/server/pngWorker.js');

@@ -14,7 +14,7 @@ if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(v
 
 function replaceExactlyOnce(source, expression, replacement, label) {
   const matches = source.match(expression);
-  if (!matches || matches.length !== 1) {
+  if (matches?.length !== 1) {
     throw new Error(`${label}: expected one synchronized value, found ${matches ? matches.length : 0}`);
   }
   return source.replace(expression, replacement);

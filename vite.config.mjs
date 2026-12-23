@@ -2,8 +2,9 @@ import { copyFile, mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, transformWithOxc } from 'vite'
+
 import react from '@vitejs/plugin-react'
+import { defineConfig, transformWithOxc } from 'vite'
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)

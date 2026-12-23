@@ -45,7 +45,6 @@ const convertStar = (shape, props, properties) => {
 }
 
 const convertGroup = (shape, props, properties) => {
-  // eslint-disable-next-line no-use-before-define
   iterateShapes(shape.it, props, properties);
 }
 

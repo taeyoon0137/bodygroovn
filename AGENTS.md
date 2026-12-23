@@ -49,6 +49,7 @@ mise exec -- node scripts/ci/run-yarn.mjs version:check
 
 - `mise exec -- node scripts/ci/run-yarn.mjs start` serves the development panel on `127.0.0.1:3000`; install or link the development extension as the folder `bodygroovn` and reload the CEP panel manually after host-side changes.
 - `mise exec -- node scripts/ci/run-yarn.mjs build` creates the production extension payload and deterministic player artifacts.
+- `mise exec -- node scripts/ci/run-yarn.mjs lint` runs Biome from `biome.json`, which extends `@taeyoon0137/configs`; warnings fail. The formatter is off, and import sorting covers only root configuration files, `scripts/` outside `scripts/release/`, and `test/`, so upstream-derived sources keep their layout. Keep each rule exception scoped to the files that need it in `overrides`.
 - `mise exec -- node scripts/ci/run-yarn.mjs verify` is the local aggregate gate. Run targeted tests first, then the aggregate gate before claiming completion.
 - Every install in automation must use `--immutable`.
 - Run Yarn through `scripts/ci/run-yarn.mjs`; it verifies the CLI SHA-256 before execution and avoids platform-specific command resolution.

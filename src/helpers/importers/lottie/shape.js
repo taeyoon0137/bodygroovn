@@ -18,7 +18,7 @@ const groupHandler = (data, parentId) => {
 	sendCommand('createShapeGroup', [groupId, parentId]);
 
 	processProperty('name', encodeURIComponent(data.nm), groupId);
-	iterateShapes(data.it, groupId); // eslint-disable-line no-use-before-define
+	iterateShapes(data.it, groupId);
 	processCommonProperties(data, groupId);
 }
 
