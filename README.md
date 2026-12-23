@@ -20,10 +20,10 @@ The following legacy features are intentionally removed: Rive/Flare, Android Vec
 
 ## Install for designers
 
-The v6 release contains exactly two public assets:
+Each release contains exactly two public assets, where `X.Y.Z` is its version:
 
-- `bodygroovn-v6.0.0.zxp`
-- `bodygroovn-v6.0.0.zxp.sha256`
+- `bodygroovn-vX.Y.Z.zxp`
+- `bodygroovn-vX.Y.Z.zxp.sha256`
 
 1. Quit After Effects and remove any legacy `bodymovin` extension folder from the user or system CEP extensions directory. Do not leave two extensions with the compatible `com.bodymovin.bodymovin` ID installed at once.
 2. Download both release assets from GitHub and verify the ZXP SHA-256 before installation. The sidecar contains one lowercase digest, two spaces, the ZXP filename, and a final line feed.
@@ -31,14 +31,14 @@ The v6 release contains exactly two public assets:
    macOS:
 
    ```sh
-   shasum -a 256 -c bodygroovn-v6.0.0.zxp.sha256
+   shasum -a 256 -c bodygroovn-vX.Y.Z.zxp.sha256
    ```
 
    Windows PowerShell:
 
    ```powershell
-   $expected = (Get-Content .\bodygroovn-v6.0.0.zxp.sha256).Split(' ')[0]
-   $actual = (Get-FileHash .\bodygroovn-v6.0.0.zxp -Algorithm SHA256).Hash.ToLowerInvariant()
+   $expected = (Get-Content .\bodygroovn-vX.Y.Z.zxp.sha256).Split(' ')[0]
+   $actual = (Get-FileHash .\bodygroovn-vX.Y.Z.zxp -Algorithm SHA256).Hash.ToLowerInvariant()
    if ($actual -ne $expected) { throw 'SHA-256 mismatch' }
    ```
 
@@ -95,14 +95,14 @@ mise exec -- node scripts/ci/run-yarn.mjs test:server
 mise exec -- node scripts/ci/run-yarn.mjs check:payload
 ```
 
-Local builds are unsigned. Production ZXP packaging and timestamped signing occur only in the protected GitHub release workflow. Do not distribute the raw payload directory as a release archive.
+Local builds are unsigned. Production ZXP packaging and timestamped signing occur only in the GitHub Release workflow. Do not distribute the raw payload directory as a release archive.
 
 ## Repository structure
 
 ```text
 .
 ├── .changeset/          Pending product-version intent
-├── .github/workflows/   CI, trusted candidate signing, and release finalization
+├── .github/workflows/   Checks, pull request policy, versioning, and release
 ├── bundle/              CEP manifest, ExtendScript, assets, and Node server sources
 ├── lib/CSInterface/     Byte-exact Adobe bridge, declarations, and provenance
 ├── mise.toml            Pinned Node and Yarn tool declarations
@@ -123,13 +123,14 @@ The product UI and `bm:version` show the product version. Lottie animation JSON 
 
 ## Release flow
 
-1. Develop on `develop` with a pending Changeset and pass locked-mise, immutable-Yarn CI.
-2. Open a non-draft pull request from the repository's `develop` branch to `main`. Keep it open and record its exact head SHA; do not merge it separately.
-3. Dispatch the trusted candidate workflow from `main` with the pull request number and head SHA. It checks out that exact product tree, applies the Changeset locally, synchronizes version surfaces, creates the single English release commit, builds/tests it, signs the ZXP on Windows, verifies the signature and exact SHA sidecar bytes, preserves a Git bundle, and uploads an immutable internal candidate artifact.
-4. Validate the same candidate ZXP on Windows and macOS with After Effects 2025 and 2026. Each test record must include the OS, exact After Effects version/build, pull request identity, candidate run/attempt, and ZXP SHA; the maintainer also performs the required UI checks.
-5. After the protected production approval, the trusted finalizer re-verifies the unchanged pull request, candidate run, commit/tree, bundle, and digests; atomically advances `main` to the tested release commit with the `v6.0.0` tag; prepares or resumes the one matching draft; uploads only the ZXP and SHA sidecar; then verifies and publishes the GitHub Release.
+Branches and releases follow the shared [workflow](https://github.com/taeyoon0137/configs/blob/develop/docs/WORKFLOW.md).
 
-If the pull request head changes or any host environment fails, the candidate is rejected and a new one must be built. Recovery reuses the explicitly selected candidate run and attempt; it does not rebuild or resign. See [the pull request release contract](release/PR_RELEASE.md) for the exact transaction.
+1. Changes reach `develop` through squash-merged pull requests, with a Changeset when the extension changes.
+2. The Version workflow keeps a `chore: version packages` pull request up to date. It applies the pending Changesets and synchronizes the version.
+3. To release, merge that pull request and run the Release workflow on `develop`.
+4. The workflow builds and tests the commit, signs the payload on Windows, verifies the certificate and the signature, fast-forwards `main`, tags the commit, and publishes the ZXP and its SHA-256 file.
+
+A failed run can be rerun. Published files are never replaced. The release notes come from [CHANGELOG.md](CHANGELOG.md) and say when a version was not [tested in After Effects](release/HOST_TESTING.md).
 
 ## What “compression” means here
 
@@ -138,7 +139,7 @@ If the pull request head changes or any host environment fails, the candidate is
 - A `.zxp` is a signed Adobe extension package, not a separately advertised ZIP build.
 - PNG palette compression remains available for static supported PNG assets.
 - `lottie.js.gz` remains available from the Player UI.
-- GitHub's internal candidate artifact packaging is release infrastructure, not a public distribution file.
+- The artifacts of GitHub Actions runs are release infrastructure, not public distribution files.
 
 ## License and attribution
 
